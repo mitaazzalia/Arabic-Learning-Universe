@@ -7,14 +7,19 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import CityMap from './components/CityMap'
 import DistrictView from './components/DistrictView'
+import MufradatView from './components/MufradatView'
 import LessonModal from './components/LessonModal'
 import { cityDistricts, extraLessons, type CityArea, type DistrictId } from './data/cityData'
 import { additionalCityLessons } from './data/moreCityLessons'
+import { expandedCityLessons } from './data/expandedCityLessons'
 import { enrichLessons } from './data/lessonEnrichment'
 import { localLessons } from './data/lessons'
 import { attachQuestionBanks } from './data/questionBanks'
 import { loadLessons } from './lib/lessonRepository'
 import type { DifficultyLevel, GradeLevel, Lesson } from './types'
+import type { Session } from '@supabase/supabase-js'
+import AuthScreen, { PasswordRecoveryScreen } from './components/AuthScreen'
+import { supabase } from './lib/supabase'
 
 const districtIcons: Record<DistrictId, LucideIcon> = {
   education: GraduationCap,
@@ -26,12 +31,17 @@ const districtIcons: Record<DistrictId, LucideIcon> = {
 }
 
 function App() {
+  const [authSession, setAuthSession] = useState<Session | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
+  const [guestPreview, setGuestPreview] = useState(false)
+  const [accountRole, setAccountRole] = useState<'student' | 'teacher' | 'admin' | 'teacher_pending' | 'preview'>('preview')
   const [grade, setGrade] = useState<GradeLevel>('SMP')
-  const [lessons, setLessons] = useState<Lesson[]>(() => attachQuestionBanks(enrichLessons([...localLessons, ...extraLessons, ...additionalCityLessons])))
+  const [lessons, setLessons] = useState<Lesson[]>(() => attachQuestionBanks(enrichLessons([...localLessons, ...extraLessons, ...additionalCityLessons, ...expandedCityLessons])))
   const [dataSource, setDataSource] = useState<'local' | 'supabase'>('local')
   const [activeDistrict, setActiveDistrict] = useState<DistrictId | null>(null)
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
-  const [currentView, setCurrentView] = useState<'city' | 'progress'>('city')
+  const [currentView, setCurrentView] = useState<'city' | 'progress' | 'dictionary'>('city')
   const [passedLevels, setPassedLevels] = useState<Record<string, DifficultyLevel[]>>(() => {
     try {
       const saved = window.localStorage.getItem('alu-city-v04-progress') ?? window.localStorage.getItem('alu-city-v03-progress')
@@ -46,10 +56,66 @@ function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false)
+      return
+    }
+    let active = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return
+      setAuthSession(data.session)
+      setAuthLoading(false)
+    }).catch(() => {
+      if (active) setAuthLoading(false)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
+      setAuthSession(session)
+      if (session) setGuestPreview(false)
+      setAuthLoading(false)
+    })
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    const accountGrade = authSession?.user.user_metadata?.grade_level
+    if (accountGrade === 'SMP' || accountGrade === 'SMA') setGrade(accountGrade)
+  }, [authSession?.user.id])
+
+  useEffect(() => {
+    let active = true
+    if (!authSession || !supabase) {
+      setAccountRole('preview')
+      return
+    }
+    const fallbackRole = authSession.user.user_metadata?.requested_role === 'teacher' ? 'teacher_pending' : 'student'
+    supabase.from('profiles').select('role').eq('id', authSession.user.id).maybeSingle().then(({ data }) => {
+      if (!active) return
+      const role = data?.role
+      if (role === 'teacher' || role === 'admin' || role === 'student') setAccountRole(role)
+      else setAccountRole(fallbackRole)
+    }).catch(() => {
+      if (active) setAccountRole(fallbackRole)
+    })
+    return () => { active = false }
+  }, [authSession?.user.id])
+
+  const handleSignOut = async () => {
+    if (authSession && supabase) {
+      await supabase.auth.signOut()
+    } else {
+      setGuestPreview(false)
+    }
+  }
+
+  useEffect(() => {
     let mounted = true
     loadLessons().then((result) => {
       if (!mounted) return
-      const allExtras = [...extraLessons, ...additionalCityLessons]
+      const allExtras = [...extraLessons, ...additionalCityLessons, ...expandedCityLessons]
       const merged = [...result.lessons, ...allExtras.filter((extra) => !result.lessons.some((lesson) => lesson.id === extra.id))]
       setLessons(attachQuestionBanks(enrichLessons(merged)))
       setDataSource(result.source)
@@ -113,7 +179,29 @@ function App() {
     setMobileNavOpen(false)
   }
 
+  const goToDictionary = () => {
+    setCurrentView('dictionary')
+    setActiveDistrict(null)
+    setMobileNavOpen(false)
+  }
+
   const activeDistrictData = cityDistricts.find((district) => district.id === activeDistrict) ?? null
+
+  if (authLoading) {
+    return <div className="auth-loading"><span className="auth-spinner"/><strong>Menyiapkan Kota Bahasa Arab...</strong><small>Memeriksa sesi akunmu</small></div>
+  }
+
+  if (passwordRecovery) {
+    return <PasswordRecoveryScreen onDone={() => setPasswordRecovery(false)}/>
+  }
+
+  if (!authSession && !guestPreview) {
+    return <AuthScreen onPreview={() => setGuestPreview(true)}/>
+  }
+
+  const accountName = authSession?.user.user_metadata?.display_name || authSession?.user.email?.split('@')[0] || 'Tamu'
+  const accountInitial = String(accountName).trim().charAt(0).toUpperCase() || 'A'
+  const roleLabel = accountRole === 'teacher' ? 'Akun guru' : accountRole === 'admin' ? 'Administrator' : accountRole === 'teacher_pending' ? 'Menunggu persetujuan guru' : authSession ? 'Akun siswa' : 'Pratinjau'
 
   return (
     <div className="city-app-shell">
@@ -127,6 +215,7 @@ function App() {
         <nav className="city-nav">
           <button className={currentView === 'city' && !activeDistrict ? 'active' : ''} onClick={goToCity} type="button"><MapPinned size={18}/><span>Peta Kota</span><ChevronRight size={15}/></button>
           <button className={currentView === 'progress' ? 'active' : ''} onClick={goToProgress} type="button"><Trophy size={18}/><span>Progres Belajar</span><ChevronRight size={15}/></button>
+          <button className={currentView === 'dictionary' ? 'active' : ''} onClick={goToDictionary} type="button"><BookOpen size={18}/><span>Kamus Mufradat</span><ChevronRight size={15}/></button>
         </nav>
         <div className="city-sidebar-caption">JELAJAHI KAWASAN</div>
         <div className="city-sidebar-districts">
@@ -142,7 +231,7 @@ function App() {
             <div className="mission-track"><i style={{ width: `${progress}%` }}/></div>
             <small>{completedIds.length} dari {lessons.length} materi tuntas</small>
           </div>
-          <div className="city-data-status"><i/> {dataSource === 'supabase' ? 'Terhubung ke Supabase' : 'Mode demo lokal'} · v0.4</div>
+          <div className="city-data-status"><i/> {dataSource === 'supabase' ? 'Terhubung ke Supabase' : 'Mode demo lokal'} · v0.8</div>
         </div>
       </aside>
 
@@ -151,19 +240,22 @@ function App() {
       <main className="city-main">
         <header className="city-topbar">
           <button className="city-icon-button mobile-menu" onClick={() => setMobileNavOpen(true)} type="button" aria-label="Buka menu"><Menu size={20}/></button>
-          <div className="city-breadcrumb"><span>Kota Bahasa Arab</span>{activeDistrictData && <><ChevronRight size={14}/><strong>{activeDistrictData.name}</strong></>}</div>
+          <div className="city-breadcrumb"><span>Kota Bahasa Arab</span>{activeDistrictData && <><ChevronRight size={14}/><strong>{activeDistrictData.name}</strong></>}{currentView === 'dictionary' && <><ChevronRight size={14}/><strong>Kamus Mufradat</strong></>}{currentView === 'progress' && <><ChevronRight size={14}/><strong>Progres Belajar</strong></>}</div>
           <div className="city-top-actions">
             <div className="city-grade-switch" aria-label="Pilih jenjang belajar">
               <button className={grade === 'SMP' ? 'selected' : ''} onClick={() => setGrade('SMP')} type="button">SMP / MTs</button>
               <button className={grade === 'SMA' ? 'selected' : ''} onClick={() => setGrade('SMA')} type="button">SMA / MA</button>
             </div>
             <div className="city-xp"><Zap size={15} fill="currentColor"/><strong>{xp} XP</strong></div>
-            <div className="city-avatar">A</div>
+            <div className="city-account-meta"><strong>{accountName}</strong><small>{roleLabel}</small></div>
+            <button className="city-avatar city-avatar-button" onClick={handleSignOut} type="button" title={authSession ? 'Keluar dari akun' : 'Kembali ke halaman masuk'} aria-label={authSession ? 'Keluar dari akun' : 'Kembali ke halaman masuk'}>{accountInitial}</button>
           </div>
         </header>
 
         <div className="city-page-content">
-          {currentView === 'progress' ? (
+          {currentView === 'dictionary' ? (
+            <MufradatView/>
+          ) : currentView === 'progress' ? (
             <ProgressView lessons={lessons} completedIds={completedIds} progress={progress} xp={xp} onSelect={(lesson) => setSelectedLesson(lesson)}/>
           ) : activeDistrictData ? (
             <DistrictView district={activeDistrictData} lessons={lessons} completedIds={completedIds} onBack={() => setActiveDistrict(null)} onSelectArea={handleSelectArea}/>
@@ -178,7 +270,7 @@ function App() {
                 <div className="city-streak"><span><Flame size={18} fill="currentColor"/></span><div><strong>Mulai hari ini</strong><small>Satu materi, satu kemajuan</small></div></div>
               </section>
               <section className="city-map-section">
-                <div className="city-section-heading"><div><span className="section-tag">PETA INTERAKTIF</span><h2>Jelajahi seluruh kota</h2><p>Pilih bangunan untuk memperbesar tampilan dan masuk ke kawasannya.</p></div><div className="map-location-count"><Map size={17}/><strong>6 kawasan</strong><span>·</span><span>{lessons.length} materi</span></div></div>
+                <div className="city-section-heading"><div><span className="section-tag">PETA INTERAKTIF</span><h2>Jelajahi seluruh kota</h2><p>Pilih bangunan untuk memperbesar tampilan dan masuk ke kawasannya.</p></div><div className="map-location-count"><Map size={17}/><strong>{cityDistricts.length} kawasan</strong><span>·</span><span>{cityDistricts.reduce((total, district) => total + district.areas.length, 0)} tempat</span></div></div>
                 <CityMap onSelectDistrict={handleSelectDistrict}/>
               </section>
               <section className="city-quick-districts">
