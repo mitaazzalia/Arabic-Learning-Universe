@@ -5,6 +5,7 @@ import QuizPanel from './QuizPanel'
 import LocationVocabularyPanel from './LocationVocabularyPanel'
 import type { DifficultyLevel, GradeLevel, Lesson, LessonTab } from '../types'
 import { difficultyLabels, difficultyOrder } from '../types'
+import { getLessonAudioUrl } from '../lib/audioAssets'
 
 interface LessonModalProps {
   lesson: Lesson
@@ -34,6 +35,7 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
   const levelIndex = difficultyOrder.indexOf(selectedDifficulty)
   const previousLevel = levelIndex > 0 ? difficultyOrder[levelIndex - 1] : null
   const selectedUnlocked = !previousLevel || passedLevels.includes(previousLevel)
+  const lessonAudioUrl = getLessonAudioUrl(lesson.id, grade)
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -91,7 +93,7 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
               <div className="section-eyebrow">MAHĀRAH AL-ISTIMĀ’ · KETERAMPILAN MENYIMAK</div>
               <h3>اِسْتَمِعْ إِلَى النَّصِّ</h3>
               <p className="section-description">Dengarkan narasi Bahasa Arab yang membacakan teks materi. Coba menyimak tanpa membuka transkrip terlebih dahulu, lalu putar kembali untuk memeriksa pemahaman.</p>
-              <AudioPlayer text={content.audioText} />
+              <AudioPlayer text={content.audioText} audioUrl={lessonAudioUrl} />
               <div className="listening-tip"><Headphones size={17} /><span>Dengarkan satu kali tanpa membaca transkrip. Setelah itu, putar kembali untuk memeriksa pemahamanmu.</span></div>
               <div className="transcript-area">
                 <button className="transcript-toggle" onClick={() => setShowTranscript((value) => !value)} type="button">{showTranscript ? 'Sembunyikan transkrip' : 'Tampilkan transkrip audio'}</button>
