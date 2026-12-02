@@ -1,32 +1,29 @@
-# Perbaikan Error Vercel — Arabic Learning City v0.8.0
+# Deployment Arabic Learning City di Vercel
 
-Log deployment yang dikirim menunjukkan akar masalah berikut:
+## Pengaturan proyek
 
-```text
-TS2307: Cannot find module '@react-three/fiber'
-TS2307: Cannot find module '@react-three/drei'
-```
+- Framework preset: Vite
+- Build command: `npm run build`
+- Output directory: `dist`
+- Install command: `npm install`
 
-Error lanjutan seperti `JSX.IntrinsicElements` tidak mengenali `mesh`, `group`, `sphereGeometry`, dan `meshStandardMaterial` muncul karena tipe JSX Three Fiber tidak berhasil dimuat.
+## Environment variables Firebase
 
-## Perbaikan pada paket ini
+Tambahkan keenam variabel berikut di Vercel → Project → Settings → Environment Variables:
 
-`package.json` sudah menambahkan:
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
 
-- `@react-three/fiber`: `^9.1.2`
-- `@react-three/drei`: `^10.4.2`
+Isi nilainya dari Firebase Console → Project settings → Your apps → Web app. Pilih Production (dan Preview bila diperlukan), simpan, lalu redeploy.
 
-Keduanya kompatibel dengan basis React 19 dan Three.js 0.177 yang digunakan proyek. Jika `src/components/UniverseScene.tsx` masih tertinggal pada repository GitHub lama, dependensi ini akan tersedia saat Vercel menginstal paket.
+## Setelah deploy
 
-## Yang perlu dilakukan untuk deployment
+1. Tambahkan `arabiclearningcity.vercel.app` pada Firebase Authentication → Settings → Authorized domains.
+2. Pastikan Firestore sudah dibuat dan `firestore.rules` sudah dipublikasikan.
+3. Uji pendaftaran siswa, login, reset kata sandi, pembuatan kelas guru, join code, undangan email, dan penyimpanan progres.
 
-1. Ganti/update file proyek GitHub dengan isi paket v0.8.0.
-2. Pastikan `package.json` terbaru ikut masuk ke branch `main`.
-3. Vercel akan menjalankan deployment baru secara otomatis jika integrasi GitHub aktif. Jika tidak, buka Vercel → Deployments → Redeploy.
-4. Periksa log build. Error modul Three Fiber yang disebut di atas seharusnya tidak muncul lagi setelah instalasi dependencies selesai.
-
-## Catatan
-
-Peringatan `Unknown env config "cache-dir"` dan peringatan `esbuild install-scripts` pada log yang dikirim bukan error TypeScript yang menyebabkan build berhenti. Akar kegagalan yang terlihat adalah dua paket Three Fiber yang tidak terdaftar di dependencies.
-
-Build produksi penuh belum dapat diverifikasi pada lingkungan penyusunan ini karena registry npm tidak merespons dalam batas waktu pengujian. Karena itu, paket ini tidak dinyatakan sudah lulus build produksi.
+Audio tidak memerlukan MP3, file tambahan, atau environment variable khusus.

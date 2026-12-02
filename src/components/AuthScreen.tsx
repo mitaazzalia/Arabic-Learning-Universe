@@ -3,15 +3,13 @@ import {
   ArrowRight, AudioLines, BookOpen, Check, Eye, EyeOff, GraduationCap,
   LockKeyhole, Mail, MapPinned, ShieldCheck, Sparkles, UserRound, Users,
 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { auth, db, isFirebaseConfigured } from '../lib/firebase'
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, updateProfile } from 'firebase/auth'
+import { doc, setDoc } from 'firebase/firestore'
 
 type AuthMode = 'login' | 'signup'
 type AccountType = 'student' | 'teacher'
 type GradeLevel = 'SMP' | 'SMA'
-
-interface AuthScreenProps {
-  onPreview: () => void
-}
 
 function CityIllustration() {
   return (
@@ -64,7 +62,7 @@ function CityIllustration() {
   )
 }
 
-export default function AuthScreen({ onPreview }: AuthScreenProps) {
+export default function AuthScreen() {
   const [mode, setMode] = useState<AuthMode>('login')
   const [accountType, setAccountType] = useState<AccountType>('student')
   const [fullName, setFullName] = useState('')
@@ -76,47 +74,38 @@ export default function AuthScreen({ onPreview }: AuthScreenProps) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
-  const configured = Boolean(supabase)
+  const configured = isFirebaseConfigured
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
     setNotice('')
-    if (!supabase) {
-      setError('Koneksi Supabase belum diatur. Kamu masih bisa membuka pratinjau website, tetapi login sungguhan belum aktif.')
+    if (!auth || !db || !isFirebaseConfigured) {
+      setError('Firebase belum dikonfigurasi. Pengaturan proyek Firebase perlu ditambahkan sebelum login dan pendaftaran dapat digunakan.')
       return
     }
     setBusy(true)
     try {
+      const normalizedEmail = email.trim().toLowerCase()
       if (mode === 'login') {
-        const { error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        if (loginError) throw loginError
+        await signInWithEmailAndPassword(auth, normalizedEmail, password)
       } else {
-        const { data, error: signupError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            data: {
-              display_name: fullName.trim(),
-              grade_level: grade,
-              requested_role: accountType,
-            },
-            emailRedirectTo: window.location.origin,
-          },
+        const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password)
+        await updateProfile(credential.user, { displayName: fullName.trim() })
+        await setDoc(doc(db, 'profiles', credential.user.uid), {
+          displayName: fullName.trim(),
+          email: normalizedEmail,
+          gradeLevel: grade,
+          role: accountType === 'teacher' ? 'teacher_pending' : 'student',
+          createdAt: Date.now(),
         })
-        if (signupError) throw signupError
-        if (data.session) {
-          setNotice(accountType === 'teacher'
-            ? 'Akun berhasil dibuat. Permintaan akses guru akan menunggu persetujuan administrator.'
-            : 'Akun berhasil dibuat. Selamat datang di Arabic Learning City!')
-        } else {
-          setNotice(accountType === 'teacher'
-            ? 'Pendaftaran diterima. Silakan verifikasi email. Permintaan akses guru akan ditinjau administrator.'
-            : 'Pendaftaran berhasil dikirim. Silakan buka email untuk verifikasi akun sebelum masuk.')
-        }
+        setNotice(accountType === 'teacher'
+          ? 'Akun berhasil dibuat. Akses dashboard guru akan aktif setelah administrator menyetujui akun.'
+          : 'Akun berhasil dibuat. Selamat datang di Arabic Learning City!')
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Terjadi kendala. Silakan coba kembali.')
+      const message = cause instanceof Error ? cause.message : 'Terjadi kendala. Silakan coba kembali.'
+      setError(message.replace('Firebase: ', '').replace(/\s*\(auth\/[^)]+\)\.?/, ''))
     } finally {
       setBusy(false)
     }
@@ -125,8 +114,8 @@ export default function AuthScreen({ onPreview }: AuthScreenProps) {
   const resetPassword = async () => {
     setError('')
     setNotice('')
-    if (!supabase) {
-      setError('Koneksi Supabase belum diatur.')
+    if (!auth || !isFirebaseConfigured) {
+      setError('Firebase belum dikonfigurasi.')
       return
     }
     if (!email.trim()) {
@@ -134,10 +123,12 @@ export default function AuthScreen({ onPreview }: AuthScreenProps) {
       return
     }
     setBusy(true)
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` })
-    setBusy(false)
-    if (resetError) setError(resetError.message)
-    else setNotice('Tautan untuk mengatur ulang kata sandi telah dikirim ke email kamu.')
+    try {
+      await sendPasswordResetEmail(auth, email.trim().toLowerCase())
+      setNotice('Tautan untuk mengatur ulang kata sandi telah dikirim ke email kamu.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message.replace('Firebase: ', '') : 'Email pemulihan belum dapat dikirim.')
+    } finally { setBusy(false) }
   }
 
   return (
@@ -156,7 +147,7 @@ export default function AuthScreen({ onPreview }: AuthScreenProps) {
             <p>Jelajahi tempat yang kamu kenal, temukan kosakata baru, dengarkan percakapan, dan bangun kemampuan Bahasa Arab langkah demi langkah.</p>
             <div className="auth-feature-row">
               <div><span><MapPinned size={17}/></span><strong>37 lokasi</strong><small>Belajar kontekstual</small></div>
-              <div><span><BookOpen size={17}/></span><strong>633 mufradat</strong><small>Kamus tematik</small></div>
+              <div><span><BookOpen size={17}/></span><strong>717 mufradat</strong><small>Kamus tematik</small></div>
               <div><span><AudioLines size={17}/></span><strong>Audio Arab</strong><small>Latihan menyimak</small></div>
             </div>
           </div>
@@ -191,10 +182,8 @@ export default function AuthScreen({ onPreview }: AuthScreenProps) {
               {error && <div className="auth-feedback auth-error" role="alert">{error}</div>}
               {notice && <div className="auth-feedback auth-success" role="status"><Check size={16}/><span>{notice}</span></div>}
               <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? <span className="auth-spinner"/> : <>{mode === 'login' ? 'Masuk ke kota' : 'Buat akun'} <ArrowRight size={17}/></>}</button>
-              {!configured && <div className="auth-config-note"><LockKeyhole size={15}/><span>Login akun akan aktif setelah alamat dan publishable key Supabase dimasukkan ke file <code>.env.local</code>.</span></div>}
+              {!configured && <div className="auth-config-note"><LockKeyhole size={15}/><span>Login dan pendaftaran akan aktif setelah konfigurasi Firebase ditambahkan pada pengaturan hosting.</span></div>}
             </form>
-            <div className="auth-panel-divider"><span>atau</span></div>
-            <button className="auth-preview-button" type="button" onClick={onPreview}>Jelajahi pratinjau tanpa akun <ArrowRight size={15}/></button>
             <p className="auth-terms">Dengan melanjutkan, kamu setuju menggunakan ruang belajar ini secara bertanggung jawab.</p>
           </div>
           <div className="auth-panel-foot"><span><span className="auth-online-dot"/> PLATFORM PEMBELAJARAN</span><span>© ARABIC LEARNING CITY</span></div>
@@ -204,54 +193,3 @@ export default function AuthScreen({ onPreview }: AuthScreenProps) {
   )
 }
 
-
-export function PasswordRecoveryScreen({ onDone }: { onDone: () => void }) {
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-    setNotice('')
-    if (password.length < 8) {
-      setError('Kata sandi baru minimal 8 karakter.')
-      return
-    }
-    if (password !== confirmPassword) {
-      setError('Konfirmasi kata sandi belum sama.')
-      return
-    }
-    if (!supabase) {
-      setError('Koneksi Supabase belum tersedia.')
-      return
-    }
-    setBusy(true)
-    const { error: updateError } = await supabase.auth.updateUser({ password })
-    setBusy(false)
-    if (updateError) setError(updateError.message)
-    else setNotice('Kata sandi berhasil diperbarui. Kamu bisa melanjutkan ke Kota Bahasa Arab.')
-  }
-
-  return (
-    <main className="auth-screen auth-recovery-screen">
-      <div className="auth-screen-inner auth-recovery-inner">
-        <section className="auth-panel-wrap">
-          <div className="auth-panel">
-            <div className="auth-panel-topline"><span className="auth-panel-orb"><LockKeyhole size={17}/></span><span>PEMULIHAN AKUN</span><span className="auth-secure"><ShieldCheck size={13}/> SECURE ACCESS</span></div>
-            <div className="auth-panel-heading"><span className="auth-panel-eyebrow">KATA SANDI BARU</span><h2>Atur ulang kata sandi</h2><p>Buat kata sandi baru untuk akun Arabic Learning City.</p></div>
-            <form className="auth-form auth-recovery-form" onSubmit={submit}>
-              <label className="auth-field"><span>Kata sandi baru</span><div className="auth-input-wrap"><LockKeyhole size={17}/><input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Minimal 8 karakter" required minLength={8}/></div></label>
-              <label className="auth-field"><span>Ulangi kata sandi baru</span><div className="auth-input-wrap"><LockKeyhole size={17}/><input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Ketik ulang kata sandi" required minLength={8}/></div></label>
-              {error && <div className="auth-feedback auth-error" role="alert">{error}</div>}
-              {notice && <div className="auth-feedback auth-success" role="status"><Check size={16}/><span>{notice}</span></div>}
-              {notice ? <button className="auth-submit" type="button" onClick={onDone}>Lanjutkan <ArrowRight size={17}/></button> : <button className="auth-submit" type="submit" disabled={busy}>{busy ? <span className="auth-spinner"/> : <>Simpan kata sandi <ArrowRight size={17}/></>}</button>}
-            </form>
-          </div>
-        </section>
-      </div>
-    </main>
-  )
-}

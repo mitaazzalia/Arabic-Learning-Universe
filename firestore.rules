@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function profileRole() {
+      return get(/databases/$(database)/documents/profiles/$(uid())).data.role;
+    }
+
+    function isTeacher() {
+      return signedIn() && (profileRole() == 'teacher' || profileRole() == 'admin');
+    }
+
+    function ownsClass(classId) {
+      return signedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == uid();
+    }
+
+    function isMember(classId, studentId) {
+      return exists(/databases/$(database)/documents/classes/$(classId)/members/$(studentId));
+    }
+
+    match /profiles/{userId} {
+      allow create: if signedIn()
+        && uid() == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role in ['student', 'teacher_pending'];
+
+      allow get: if signedIn() && uid() == userId;
+      allow list: if false;
+
+      allow update: if signedIn()
+        && uid() == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email;
+
+      allow delete: if false;
+    }
+
+    match /classes/{classId} {
+      allow create: if isTeacher()
+        && request.resource.data.teacherId == uid()
+        && request.resource.data.name is string
+        && request.resource.data.gradeLevel in ['SMP', 'SMA'];
+
+      allow get, list: if signedIn()
+        && (resource.data.teacherId == uid() || isMember(classId, uid()));
+
+      allow update, delete: if ownsClass(classId);
+
+      match /members/{studentId} {
+        allow get, list: if signedIn()
+          && (studentId == uid() || ownsClass(classId));
+
+        allow create: if signedIn()
+          && studentId == uid()
+          && request.resource.data.studentId == uid()
+          && request.resource.data.gradeLevel == get(/databases/$(database)/documents/classes/$(classId)).data.gradeLevel
+          && (
+            (
+              request.resource.data.joinCode is string
+              && exists(/databases/$(database)/documents/classCodes/$(request.resource.data.joinCode))
+              && get(/databases/$(database)/documents/classCodes/$(request.resource.data.joinCode)).data.classId == classId
+            )
+            ||
+            (
+              request.resource.data.invitationId is string
+              && exists(/databases/$(database)/documents/classInvitations/$(request.resource.data.invitationId))
+              && get(/databases/$(database)/documents/classInvitations/$(request.resource.data.invitationId)).data.classId == classId
+              && get(/databases/$(database)/documents/classInvitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email
+              && get(/databases/$(database)/documents/classInvitations/$(request.resource.data.invitationId)).data.status == 'pending'
+            )
+          );
+
+        allow delete: if signedIn() && (studentId == uid() || ownsClass(classId));
+        allow update: if false;
+      }
+
+      match /studentProgress/{progressId} {
+        allow get, list: if signedIn()
+          && (resource.data.studentId == uid() || ownsClass(classId));
+
+        allow create, update: if signedIn()
+          && request.resource.data.studentId == uid()
+          && isMember(classId, uid());
+
+        allow delete: if false;
+      }
+    }
+
+    match /classCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isTeacher()
+        && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == uid();
+      allow update, delete: if isTeacher()
+        && get(/databases/$(database)/documents/classes/$(resource.data.classId)).data.teacherId == uid();
+    }
+
+    match /classInvitations/{invitationId} {
+      allow create: if isTeacher()
+        && request.resource.data.teacherId == uid()
+        && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == uid()
+        && request.resource.data.status == 'pending';
+
+      allow get, list: if signedIn()
+        && (resource.data.teacherId == uid() || resource.data.email == request.auth.token.email);
+
+      allow update: if signedIn() && (
+        (
+          resource.data.teacherId == uid()
+          && get(/databases/$(database)/documents/classes/$(resource.data.classId)).data.teacherId == uid()
+        )
+        ||
+        (
+          resource.data.email == request.auth.token.email
+          && request.resource.data.studentId == uid()
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'studentId', 'acceptedAt'])
+        )
+      );
+
+      allow delete: if signedIn() && resource.data.teacherId == uid();
+    }
+
+    match /studentClassMemberships/{studentId}/classes/{classId} {
+      allow get, list: if signedIn() && studentId == uid();
+      allow create, update: if signedIn() && studentId == uid() && isMember(classId, uid());
+      allow delete: if signedIn() && studentId == uid();
+    }
+
+    match /studentProgress/{studentId}/lessons/{progressId} {
+      allow get, list, create, update, delete: if signedIn() && studentId == uid();
+    }
+  }
+}

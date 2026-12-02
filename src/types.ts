@@ -25,7 +25,6 @@ export interface QuizQuestion {
   answerIndex: number
   explanation: string
   audioText?: string
-  audioUrl?: string | null
 }
 
 export interface DifficultyQuestionBank {
@@ -47,8 +46,6 @@ export interface Lesson {
   quizSmp: QuizQuestion[]
   quizSma: QuizQuestion[]
   questionBanks?: Record<GradeLevel, DifficultyQuestionBank>
-  audioSmpUrl?: string | null
-  audioSmaUrl?: string | null
 }
 
 export const difficultyOrder: DifficultyLevel[] = ['beginner', 'intermediate', 'advanced']

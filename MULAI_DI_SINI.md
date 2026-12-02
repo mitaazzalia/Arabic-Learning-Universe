@@ -1,46 +1,27 @@
-# MULAI DI SINI — Arabic Learning City v0.8
+# Arabic Learning City — versi Firebase
 
-Versi ini sudah membawa tampilan dark navy dan halaman masuk/daftar. Ikuti langkah singkat berikut.
+**Versi ini tidak memakai Supabase.** Akun, kelas, undangan, dan progres memakai Firebase Authentication + Cloud Firestore. Audio Arab menggunakan suara otomatis browser, tanpa MP3.
 
-## A. Membuka website di komputer
+## Mulai
 
-1. Ekstrak ZIP ke folder yang mudah ditemukan.
-2. Buka folder `arabic-learning-universe` melalui File Explorer.
-3. Klik dua kali file `JALANKAN_WEBSITE.bat`. File ini akan memasang paket yang diperlukan (jika belum ada), menjalankan website, dan membuka browser.
-4. Jangan tutup jendela hitam selama website digunakan. VS Code tidak wajib untuk menjalankan pratinjau.
-5. Sebelum Supabase disambungkan, tekan **Jelajahi pratinjau tanpa akun** untuk melihat isi website.
+1. Baca `FIREBASE_SETUP.md`.
+2. Buat proyek Firebase, aktifkan Email/Password Authentication, buat Firestore, dan terapkan `firestore.rules`.
+3. Masukkan enam nilai konfigurasi Firebase ke Environment Variables Vercel.
+4. Deploy ulang project `arabiclearningcity`.
+5. Daftarkan akun guru dan ubah role `teacher_pending` menjadi `teacher` di Firestore untuk menyetujui guru pertama.
 
-## B. Mengaktifkan login sungguhan
+## Isi paket
 
-1. Di folder utama proyek, salin `.env.example`, lalu ubah nama salinannya menjadi `.env.local`.
-2. Buka Supabase → Project Settings → API.
-3. Isi `.env.local` dengan Project URL dan Publishable key dari proyek Supabase milikmu:
+- `src/` — aplikasi React/Vite, materi kota, mufradat, kuis, audio browser, autentikasi, kelas, dan progres.
+- `firestore.rules` — aturan keamanan database.
+- `FIREBASE_SETUP.md` — panduan pembuatan dan pengaturan Firebase.
+- `.env.example` — nama variabel konfigurasi Firebase.
 
-   ```env
-   VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxxxxxxxx
-   ```
+## Perubahan penting
 
-4. Di Supabase → SQL Editor, jalankan `supabase/schema.sql` jika belum pernah dijalankan.
-5. Jalankan juga `supabase/migrations/20261201_auth_stage1.sql`.
-6. Matikan server Vite jika masih berjalan, lalu jalankan lagi `npm.cmd run dev`.
-
-Setelah itu, siswa bisa mendaftar menggunakan nama lengkap, email, kata sandi, dan jenjang SMP/MTs atau SMA/MA. Guru dapat mengajukan akses, tetapi hak guru harus disetujui administrator.
-
-## C. Memperbarui website Vercel tanpa VS Code
-
-1. Ekstrak ZIP ini menggunakan File Explorer.
-2. Buka repository GitHub yang terhubung ke Vercel.
-3. Pilih **Add file → Upload files**, lalu unggah isi folder proyek `arabic-learning-universe` (termasuk folder `src`, `public`, `supabase`, dan file `package.json`).
-4. Commit perubahan ke branch yang dipakai Vercel, biasanya `main`.
-5. Vercel akan memulai deployment baru secara otomatis jika integrasi GitHub aktif.
-6. Masukkan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` pada Vercel → Project → Settings → Environment Variables jika login sungguhan ingin diaktifkan.
-
-Alternatif: buka folder proyek di VS Code dan push melalui Git, tetapi langkah itu tidak wajib jika kamu nyaman memakai GitHub melalui browser.
-
-
-**Penting:** Jangan pernah memasukkan Supabase `service_role` key ke file frontend atau GitHub.
-
-## Yang belum dikerjakan pada tahap ini
-
-Dashboard guru, pengelolaan kelas, kode gabung kelas, dan sinkronisasi progres siswa ke Supabase akan dibuat pada tahap berikutnya. Untuk sekarang, progres belajar masih tersimpan di browser.
+- Seluruh dependensi dan konfigurasi Supabase dihapus.
+- Login dan registrasi email/kata sandi menggunakan Firebase Authentication.
+- Siswa dapat mendaftar sendiri pada jenjang SMP/MTs atau SMA/MA.
+- Guru dapat membuat kelas dan mengundang siswa melalui email; siswa juga dapat bergabung memakai kode kelas.
+- Progres kuis tersimpan lintas perangkat dan dapat dipantau guru melalui kelas.
+- Audio tetap memakai Web Speech API browser; tidak ada generator MP3.

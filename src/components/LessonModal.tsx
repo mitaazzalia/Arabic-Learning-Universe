@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { BookOpen, Check, CheckCircle2, ChevronRight, Headphones, Languages, LockKeyhole, Star, X } from 'lucide-react'
 import AudioPlayer from './AudioPlayer'
-import { getLessonAudioUrl } from '../lib/audioAssets'
 import QuizPanel from './QuizPanel'
+import LocationVocabularyPanel from './LocationVocabularyPanel'
 import type { DifficultyLevel, GradeLevel, Lesson, LessonTab } from '../types'
 import { difficultyLabels, difficultyOrder } from '../types'
 
@@ -91,7 +91,7 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
               <div className="section-eyebrow">MAHĀRAH AL-ISTIMĀ’ · KETERAMPILAN MENYIMAK</div>
               <h3>اِسْتَمِعْ إِلَى النَّصِّ</h3>
               <p className="section-description">Dengarkan narasi Bahasa Arab yang membacakan teks materi. Coba menyimak tanpa membuka transkrip terlebih dahulu, lalu putar kembali untuk memeriksa pemahaman.</p>
-              <AudioPlayer text={content.audioText} audioUrl={(grade === 'SMP' ? lesson.audioSmpUrl : lesson.audioSmaUrl) || getLessonAudioUrl(lesson.id, grade)} />
+              <AudioPlayer text={content.audioText} />
               <div className="listening-tip"><Headphones size={17} /><span>Dengarkan satu kali tanpa membaca transkrip. Setelah itu, putar kembali untuk memeriksa pemahamanmu.</span></div>
               <div className="transcript-area">
                 <button className="transcript-toggle" onClick={() => setShowTranscript((value) => !value)} type="button">{showTranscript ? 'Sembunyikan transkrip' : 'Tampilkan transkrip audio'}</button>
@@ -105,16 +105,8 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
             <div className="vocabulary-content">
               <div className="section-eyebrow">MUFRADĀT · KOSAKATA</div>
               <h3>مُفْرَدَاتٌ جَدِيدَةٌ</h3>
-              <p className="section-description">Pelajari kosakata penting yang muncul dalam materi ini.</p>
-              <div className="vocabulary-grid">
-                {content.vocabulary.map((item) => (
-                  <article className="vocabulary-card" key={item.arabic}>
-                    <span className="vocab-meaning">{item.meaning}</span>
-                    <strong className="vocab-arabic" dir="rtl">{item.arabic}</strong>
-                    <span className="vocab-latin">{item.latin}</span>
-                  </article>
-                ))}
-              </div>
+              <p className="section-description">Materi dibagi menjadi subtema yang lebih spesifik agar kamu tidak hanya menghafal daftar kata, tetapi memahami kosakata sesuai situasi dan tempatnya.</p>
+              <LocationVocabularyPanel lessonId={lesson.id} coreVocabulary={content.vocabulary}/>
               <button className="inline-next" onClick={() => setActiveTab('quiz')} type="button">Uji pemahamanmu <ChevronRight size={16} /></button>
             </div>
           )}
