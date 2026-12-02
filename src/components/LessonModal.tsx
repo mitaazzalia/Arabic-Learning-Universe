@@ -145,6 +145,8 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
                   key={`${lesson.id}-${grade}-${selectedDifficulty}`}
                   questions={selectedQuestions}
                   difficulty={selectedDifficulty}
+                  audioUrl={lessonAudioUrl}
+                  listeningText={content.audioText}
                   onComplete={(score, difficulty) => onLevelPassed(lesson.id, grade, difficulty, score)}
                 />
               ) : (

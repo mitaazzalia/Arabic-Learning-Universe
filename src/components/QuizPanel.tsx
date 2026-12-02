@@ -7,6 +7,8 @@ import { difficultyLabels } from '../types'
 interface QuizPanelProps {
   questions: QuizQuestion[]
   difficulty: DifficultyLevel
+  audioUrl?: string
+  listeningText?: string
   onComplete: (score: number, difficulty: DifficultyLevel) => void
 }
 
@@ -46,7 +48,7 @@ function chooseSessionQuestions(pool: QuizQuestion[], previousIds: string[] = []
   return chosen.map(shuffleOptions)
 }
 
-export default function QuizPanel({ questions, difficulty, onComplete }: QuizPanelProps) {
+export default function QuizPanel({ questions, difficulty, audioUrl, listeningText, onComplete }: QuizPanelProps) {
   const lastSessionIds = useRef<string[]>([])
   const [sessionQuestions, setSessionQuestions] = useState<QuizQuestion[]>(() => {
     const selected = chooseSessionQuestions(questions)
@@ -103,7 +105,7 @@ export default function QuizPanel({ questions, difficulty, onComplete }: QuizPan
             </span>
           </div>
           <h4 dir={hasArabic(question.prompt) ? 'rtl' : 'ltr'} className={`arabic-question ${hasArabic(question.prompt) ? '' : 'question-indonesian'}`}>{question.prompt}</h4>
-          {question.source === 'istima' && <div className="quiz-question-audio"><AudioPlayer compact text={question.audioText ?? question.prompt}/></div>}
+          {question.source === 'istima' && <div className="quiz-question-audio"><AudioPlayer compact text={question.audioText ?? listeningText ?? question.prompt} audioUrl={audioUrl}/></div>}
           <div className="answer-options">
             {question.options.map((option, optionIndex) => {
               const selected = answers[question.id] === optionIndex
