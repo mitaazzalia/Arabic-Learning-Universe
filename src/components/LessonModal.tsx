@@ -28,6 +28,7 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>('beginner')
   const [showTranslation, setShowTranslation] = useState(true)
   const [showTranscript, setShowTranscript] = useState(false)
+  const [showListeningTranslation, setShowListeningTranslation] = useState(false)
   const content = grade === 'SMP' ? lesson.smp : lesson.sma
   const readingWordCount = content.reading.trim().split(/\s+/).length
   const questionBank = lesson.questionBanks?.[grade]
@@ -97,8 +98,19 @@ export default function LessonModal({ lesson, grade, completed, passedLevels, on
               <div className="listening-tip"><Headphones size={17} /><span>Dengarkan satu kali tanpa membaca transkrip. Setelah itu, putar kembali untuk memeriksa pemahamanmu.</span></div>
               <div className="transcript-area">
                 <button className="transcript-toggle" onClick={() => setShowTranscript((value) => !value)} type="button">{showTranscript ? 'Sembunyikan transkrip' : 'Tampilkan transkrip audio'}</button>
-                {showTranscript && <p className="arabic-transcript" dir="rtl" lang="ar">{content.audioText}</p>}
-              </div>
+{showTranscript && <p className="arabic-transcript" dir="rtl" lang="ar">{content.audioText}</p>}
+<div className="translation-heading">
+  <strong>Terjemahan Bahasa Indonesia</strong>
+  <button
+    className="text-button"
+    onClick={() => setShowListeningTranslation((value) => !value)}
+    type="button"
+  >
+    {showListeningTranslation ? 'Sembunyikan' : 'Tampilkan'}
+  </button>
+</div>
+
+{showListeningTranslation && <p className="translation-box">{content.translation}</p>}              </div>
               <button className="inline-next" onClick={() => setActiveTab('quiz')} type="button">Mulai tantangan bertingkat <ChevronRight size={16} /></button>
             </div>
           )}
