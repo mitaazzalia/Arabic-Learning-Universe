@@ -212,7 +212,6 @@ export function enrichLessons(lessons: Lesson[]): Lesson[] {
     const replacement = expanded[lesson.id]
     const supplement = supplements[lesson.id]
     const extension = readingExtensions[lesson.id]
-    if (!replacement && !supplement && !extension) return lesson
     const smp = { ...lesson.smp, ...(replacement?.smp ?? {}) }
     const sma = { ...lesson.sma, ...(replacement?.sma ?? {}) }
     if (supplement) {
