@@ -229,6 +229,7 @@ export function enrichLessons(lessons: Lesson[]): Lesson[] {
     }
     smp.audioText = smp.reading
     sma.audioText = sma.reading
+
     return { ...lesson, smp, sma }
   })
 }
