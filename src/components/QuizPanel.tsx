@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { CheckCircle2, LockKeyhole, RotateCcw, Trophy } from 'lucide-react'
 import type { DifficultyLevel, QuizQuestion } from '../types'
 import AudioPlayer from './AudioPlayer'
+import { playSoundEffect } from '../lib/soundEffects'
 import { difficultyLabels } from '../types'
 
 interface QuizPanelProps {
@@ -68,6 +69,7 @@ export default function QuizPanel({ questions, difficulty, audioUrl, listeningTe
   const submit = () => {
     if (Object.keys(answers).length !== sessionQuestions.length) return
     setSubmitted(true)
+    playSoundEffect(passed ? 'correct' : 'incorrect')
     onComplete(score, difficulty)
   }
 
